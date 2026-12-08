@@ -33,7 +33,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build installer and upload to the draft release
-        run: npm run fonts && npx electron-builder --win --publish always -c.publish.releaseType=draft
+        shell: bash
+        run: npm run fonts && npx electron-builder --win --publish always "--config.publish.releaseType=draft"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
