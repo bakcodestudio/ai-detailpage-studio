@@ -2,7 +2,7 @@
 const { BrowserWindow } = require("electron");
 const fs = require("fs");
 const path = require("path");
-const { sectionPsd } = require("./psd");
+const { sectionPsd, fullPsd } = require("./psd");
 
 const W = 860;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -62,11 +62,12 @@ async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, psd =
     }
 
     // 1-2) 포토샵 파일 (섹션마다 1개, 배경·사진·텍스트 레이어 분리)
-    const psds = []; const fontSet = new Set();
+    const psds = []; const fontSet = new Set(); let psdFull = null;
     if (psd) {
       const pdir = path.join(outDir, "PSD_포토샵");
       fs.mkdirSync(pdir, { recursive: true });
       const run = js => win.webContents.executeJavaScript(js);
+      const parts = [];
       for (let i = 0; i < sections.length; i++) {
         const s = sections[i];
         const r = await sectionPsd({ run, send, sec: { ...s, width: W }, idx: i, scale });
@@ -74,8 +75,16 @@ async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, psd =
         fs.writeFileSync(f, r.buffer);
         r.fonts.forEach(x => fontSet.add(x));
         psds.push(f);
+        parts.push({ name: s.name, children: r.children, composite: r.composite, width: r.width, height: r.height });
         onProgress(++step / total, `${s.name} 포토샵 파일`);
       }
+      // 전체 한 장 (섹션별 폴더로 정리)
+      onProgress(step / total, "전체 포토샵 파일 만드는 중");
+      await new Promise(r => setTimeout(r, 30));
+      const fp = fullPsd(parts); parts.length = 0;
+      const ff = path.join(pdir, `00_전체_상세페이지.${fp.psb ? "psb" : "psd"}`);
+      fs.writeFileSync(ff, fp.buffer);
+      psds.unshift(ff); psdFull = ff;
       fs.writeFileSync(path.join(pdir, "포토샵_사용_안내.txt"), "\ufeff" + psdGuide([...fontSet]).replace(/\r?\n/g, "\r\n"));
     }
 
@@ -105,7 +114,7 @@ async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, psd =
     }
     onProgress(1, "완료");
     const totalH = sections.reduce((a, s) => a + s.height, 0);
-    return { dir: outDir, full: fulls[0], fulls, files, psds, count: sections.length, height: totalH, heightScaled: totalH * scale };
+    return { dir: outDir, full: fulls[0], fulls, files, psds, psdFull, count: sections.length, height: totalH, heightScaled: totalH * scale };
   } finally {
     try { dbg.detach(); } catch {}
     win.destroy();
@@ -118,7 +127,11 @@ function psdGuide(fonts) {
   return [
     "[포토샵 파일 사용 안내]",
     "",
-    "섹션마다 PSD 파일이 1개씩 있어요. 레이어는 아래와 같이 나뉘어 있습니다.",
+    "· 00_전체_상세페이지.psb : 상세페이지 전체가 한 장에 들어 있어요. 섹션마다 폴더로 정리되어 있습니다.",
+    "  (높이가 3만px을 넘어 포토샵 대용량 형식 PSB로 저장돼요. 포토샵에서 PSD와 똑같이 열 수 있어요.)",
+    "· 나머지 PSD : 섹션마다 1개씩, 가볍게 나눠서 작업할 때 쓰세요.",
+    "",
+    "레이어는 아래와 같이 나뉘어 있습니다.",
     "  · 텍스트 폴더 : 문장마다 수정 가능한 문자 레이어 (T 아이콘)",
     "  · 사진 폴더   : 사진마다 1개 레이어 → 새 사진을 위에 놓고 '클리핑 마스크'로 바꿔 끼우면 편해요",
     "  · 배경 · 장식 : 배경색, 선, 카드, 아이콘 등",

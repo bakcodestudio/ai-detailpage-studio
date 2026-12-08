@@ -1,6 +1,6 @@
 {
   "name": "ai-detailpage-studio",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "사진과 상품 정보만 넣으면 AI가 스마트스토어 상세페이지를 디자인해 주는 프로그램",
   "main": "main.js",
   "scripts": {

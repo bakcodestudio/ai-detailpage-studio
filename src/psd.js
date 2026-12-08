@@ -190,7 +190,33 @@ async function sectionPsd({ run, send, sec, idx, scale, name }) {
   };
   const buf = writePsd(psd, { noBackground: true, generateThumbnail: false, psb: full.h > 30000 });
   const fonts = new Set(info.texts.flatMap(t => t.runs.map(r => fam(r.family))));
-  return { buffer: Buffer.from(buf), fonts: [...fonts], texts: textLayers.length, photos: photoLayers.length };
+  return { buffer: Buffer.from(buf), fonts: [...fonts], texts: textLayers.length, photos: photoLayers.length,
+    children: psd.children, composite: compositeRaw, width: full.w, height: full.h };
 }
 
-module.exports = { sectionPsd, psName };
+// 섹션 결과들을 세로로 이어 붙인 전체 한 장 (섹션마다 폴더 1개). 3만px 넘으면 PSB(대용량 문서)로 저장
+function shiftLayer(l, dy) {
+  const o = { ...l };
+  if (o.top != null) o.top += dy;
+  if (o.bottom != null) o.bottom += dy;
+  if (o.text) o.text = { ...o.text, transform: o.text.transform.map((v, i) => i === 5 ? +(v + dy).toFixed(2) : v) };
+  if (o.children) o.children = o.children.map(c => shiftLayer(c, dy));
+  return o;
+}
+function fullPsd(parts) {
+  const width = parts[0].width, height = parts.reduce((a, p) => a + p.height, 0);
+  const data = new Uint8ClampedArray(width * height * 4);
+  const groups = []; let y = 0;
+  for (const p of parts) {
+    const c = p.composite;
+    if (c.width === width) data.set(c.data, y * width * 4);
+    groups.push({ name: p.name, opened: false, children: p.children.map(l => shiftLayer(l, y)) });
+    y += p.height;
+  }
+  const psb = height > 30000;
+  const buf = writePsd({ width, height, imageData: { width, height, data }, children: groups.reverse() },
+    { noBackground: true, generateThumbnail: false, psb });
+  return { buffer: Buffer.from(buf), psb, height };
+}
+
+module.exports = { sectionPsd, fullPsd, psName };
