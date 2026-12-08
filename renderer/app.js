@@ -638,7 +638,7 @@ async function openExport() {
     const off = S.onExportProgress(({ p, msg }) => { $("#exBar").style.width = Math.round(p * 100) + "%"; $("#exMsg").textContent = msg; });
     try {
       const r = await S.exportImages({ html: pageHtml(false), name: P.product.name || "상세페이지", scale, text: D.manuscript(P) });
-      $("#exState").innerHTML = `<p class="help ok" style="margin-top:14px;font-size:13px;line-height:1.7">✓ ${r.count}개 섹션 이미지 + 전체 이미지 ${r.fulls.length}장 + 텍스트 원고를 저장했어요.<br>
+      $("#exState").innerHTML = `<p class="help ok" style="margin-top:14px;font-size:13px;line-height:1.7">✓ ${r.count}개 섹션 이미지 + 전체 이미지 ${r.fulls.length}장 + 포토샵(PSD) ${(r.psds || []).length}개 + 텍스트 원고를 저장했어요.<br>
         <span style="color:var(--sub)">전체 길이 ${r.height.toLocaleString()}px (${scale === 2 ? "고화질 " + r.heightScaled.toLocaleString() + "px" : "860px 기준"})</span></p>`;
       $("#exGo").textContent = "폴더 열기"; $("#exGo").disabled = false;
       $("#exGo").onclick = () => { S.openPath(r.dir); closeModal(); };

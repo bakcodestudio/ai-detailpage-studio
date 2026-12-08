@@ -2,11 +2,12 @@
 const { BrowserWindow } = require("electron");
 const fs = require("fs");
 const path = require("path");
+const { sectionPsd } = require("./psd");
 
 const W = 860;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, onProgress = () => {} }) {
+async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, psd = true, onProgress = () => {} }) {
   fs.mkdirSync(tmpDir, { recursive: true });
   const tmp = path.join(tmpDir, "export.html");
   fs.writeFileSync(tmp, html, "utf8");
@@ -46,7 +47,7 @@ async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, onPro
     if (!sections.length) throw new Error("내보낼 섹션이 없습니다.");
     const dir = path.join(outDir, `${W * scale}px`);
     fs.mkdirSync(dir, { recursive: true });
-    const total = sections.length * 2 + 1;
+    const total = sections.length * (psd ? 3 : 2) + 1;
     let step = 0;
 
     // 1) 업로드용 섹션 이미지 (선택한 배율)
@@ -58,6 +59,24 @@ async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, onPro
       fs.writeFileSync(f, Buffer.from(b64, "base64"));
       files.push(f);
       onProgress(++step / total, `${s.name} 저장`);
+    }
+
+    // 1-2) 포토샵 파일 (섹션마다 1개, 배경·사진·텍스트 레이어 분리)
+    const psds = []; const fontSet = new Set();
+    if (psd) {
+      const pdir = path.join(outDir, "PSD_포토샵");
+      fs.mkdirSync(pdir, { recursive: true });
+      const run = js => win.webContents.executeJavaScript(js);
+      for (let i = 0; i < sections.length; i++) {
+        const s = sections[i];
+        const r = await sectionPsd({ run, send, sec: { ...s, width: W }, idx: i, scale });
+        const f = path.join(pdir, `${safe(s.name)}.psd`);
+        fs.writeFileSync(f, r.buffer);
+        r.fonts.forEach(x => fontSet.add(x));
+        psds.push(f);
+        onProgress(++step / total, `${s.name} 포토샵 파일`);
+      }
+      fs.writeFileSync(path.join(pdir, "포토샵_사용_안내.txt"), "\ufeff" + psdGuide([...fontSet]).replace(/\r?\n/g, "\r\n"));
     }
 
     // 2) 전체 한 장 (860px 1배율, 캔버스로 이어붙임 → 스마트스토어 단일 이미지용)
@@ -86,11 +105,33 @@ async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, onPro
     }
     onProgress(1, "완료");
     const totalH = sections.reduce((a, s) => a + s.height, 0);
-    return { dir: outDir, full: fulls[0], fulls, files, count: sections.length, height: totalH, heightScaled: totalH * scale };
+    return { dir: outDir, full: fulls[0], fulls, files, psds, count: sections.length, height: totalH, heightScaled: totalH * scale };
   } finally {
     try { dbg.detach(); } catch {}
     win.destroy();
   }
+}
+
+function psdGuide(fonts) {
+  const link = f => /pretendard/i.test(f) ? "https://github.com/orioncactus/pretendard/releases"
+    : `https://fonts.google.com/specimen/${f.trim().replace(/\s+/g, "+")}`;
+  return [
+    "[포토샵 파일 사용 안내]",
+    "",
+    "섹션마다 PSD 파일이 1개씩 있어요. 레이어는 아래와 같이 나뉘어 있습니다.",
+    "  · 텍스트 폴더 : 문장마다 수정 가능한 문자 레이어 (T 아이콘)",
+    "  · 사진 폴더   : 사진마다 1개 레이어 → 새 사진을 위에 놓고 '클리핑 마스크'로 바꿔 끼우면 편해요",
+    "  · 배경 · 장식 : 배경색, 선, 카드, 아이콘 등",
+    "",
+    "1) 파일을 열 때 '문자 레이어를 업데이트할까요?' 창이 나오면 반드시 [업데이트]를 눌러 주세요.",
+    "   ([아니요]를 누르면 문자 레이어가 깨진 상태로 남습니다.)",
+    "2) 아래 폰트를 먼저 설치하면 디자인 그대로 수정할 수 있어요. (모두 상업적 무료 폰트)",
+    "   설치하지 않으면 포토샵이 비슷한 폰트로 대체하며, 줄 간격·위치가 조금 달라질 수 있어요.",
+    "",
+    ...fonts.map(f => `   - ${f} : ${link(f)}`),
+    "",
+    "3) 저장은 [파일 → 내보내기 → 웹용으로 저장] 또는 JPG로 저장해서 업로드하세요.",
+  ].join("\n");
 }
 
 const safe = s => String(s).replace(/[\\/:*?"<>|]/g, "_").trim();

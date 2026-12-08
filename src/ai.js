@@ -85,6 +85,8 @@ async function call(apiKey, effort, system, content, schema) {
     if (e instanceof Anthropic.PermissionDeniedError) throw new Error("이 API 키로는 모델을 사용할 권한이 없습니다.");
     if (e instanceof Anthropic.RateLimitError) throw new Error("요청이 많아 잠시 제한되었습니다. 1~2분 후 다시 시도해 주세요.");
     if (e instanceof Anthropic.APIConnectionError) throw new Error("인터넷 연결을 확인해 주세요.");
+    if (/credit balance/i.test(String(e && e.message))) throw new Error("API 크레딧 잔액이 부족합니다. console.anthropic.com → Settings → Billing에서 크레딧을 충전한 뒤 다시 시도해 주세요. (키는 정상입니다)");
+    if (e instanceof Anthropic.InternalServerError || (e && e.status === 529)) throw new Error("AI 서버가 일시적으로 혼잡합니다. 잠시 후 다시 시도해 주세요.");
     if (e instanceof Anthropic.APIError) throw new Error(`AI 서버 오류 (${e.status || "?"}): ${e.message}`);
     throw e;
   }
