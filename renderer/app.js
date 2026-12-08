@@ -217,8 +217,19 @@ function loadAllFonts() {
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ASSET_BASE + p; document.head.appendChild(l);
   });
 }
+function fontOptions(role, cur) {
+  const groups = [["sans", "고딕"], ["serif", "명조 · 세리프"], ["display", "개성 · 제목용"], ["hand", "손글씨"]];
+  const list = D.FONTS.filter(f => role === "en" ? true : f.ko);
+  return `<option value="">조합 기본값</option>` + groups.map(([k, n]) => {
+    const fs = list.filter(f => f.kind === k); if (!fs.length) return "";
+    return `<optgroup label="${n}">${fs.map(f => `<option value="${h(f.f)}" ${cur === f.f ? "selected" : ""} style="font-family:'${f.f}'">${f.name}${f.ko ? "" : " (영문)"}</option>`).join("")}</optgroup>`;
+  }).join("");
+}
 function renderDesign() {
   const cat = D.findCat(P.category);
+  P.palette = P.palette || {}; P.fonts = P.fonts || {};
+  if (P.accent) { P.palette.accent = P.accent; P.accent = ""; }   // 예전 프로젝트 호환
+  const th = D.resolveTheme(P);
   const themes = D.THEMES.map(t => `<button class="card ${P.theme === t.id ? "on" : ""}" data-theme="${t.id}">
       <div class="swatch"><div class="a" style="background:${t.paper}"><i style="background:${t.ink};width:70%"></i><i style="background:${t.accent};width:40%"></i><i style="background:${t.mute};width:55%;opacity:.6"></i></div>
       <div class="b"><span style="background:${t.dark}"></span><span style="background:${t.accent}"></span></div></div>
@@ -227,34 +238,172 @@ function renderDesign() {
       <div class="smp" style="font-family:'${f.head}';font-weight:${f.headWeight};letter-spacing:${f.track}">가치를 담다</div>
       <div class="smpe" style="font-family:'${f.en}'">PREMIUM</div>
       <b>${f.name}</b><small>${f.desc}${cat.font === f.id ? " · 추천" : ""}</small></button>`).join("");
-  const th = D.THEMES.find(t => t.id === P.theme) || D.THEMES[0];
-  const presets = ["#a8865a", "#b08d4f", "#c0646b", "#d9482b", "#6b7d4f", "#2f6fed", "#00a396", "#7b61ff", "#1b1a19"];
+  const presets = ["#a8865a", "#b08d4f", "#c9a96e", "#c0646b", "#d98c8c", "#d9482b", "#e07a2f", "#6b7d4f", "#3f7d5c", "#00a396", "#2f6fed", "#1e3a8a", "#7b61ff", "#8e44ad", "#1b1a19"];
+  const bgPresets = [["#ffffff", "#f6f3ee"], ["#fffdf8", "#f3efe6"], ["#fbf7f2", "#efe6da"], ["#ffffff", "#fbf2ef"], ["#ffffff", "#f4f6f8"], ["#f7f7f5", "#ebebe6"], ["#141414", "#1f1f1f"], ["#0f2a20", "#163a2c"]];
+  const palette = D.PALETTE_KEYS.map(([k, name]) => `<label class="pc"><input type="color" data-pal="${k}" value="${th[k]}"><span>${name}</span><em>${th[k]}</em>${P.palette[k] ? `<button class="pr" data-palreset="${k}" title="테마 기본으로">↺</button>` : ""}</label>`).join("");
   $("#leftBody").innerHTML = `
     <div class="grp"><h4>테마</h4><div class="cards">${themes}</div></div>
-    <div class="grp"><h4>폰트 조합</h4><div class="cards">${fonts}</div>
-      <p class="help">모든 폰트는 상업적 이용이 가능한 무료 폰트(SIL OFL)로 프로그램에 내장되어 있어요.</p></div>
     <div class="grp"><h4>포인트 컬러</h4><div class="colors">
-      ${presets.map(c => `<button style="background:${c}" data-color="${c}" class="${(P.accent || th.accent).toLowerCase() === c ? "on" : ""}"></button>`).join("")}
-      <input type="color" id="accent" value="${P.accent || th.accent}" title="직접 고르기">
-      ${P.accent ? `<button class="reset" id="accReset">테마 기본</button>` : ""}</div></div>
+      ${presets.map(c => `<button style="background:${c}" data-color="${c}" class="${th.accent.toLowerCase() === c ? "on" : ""}" title="${c}"></button>`).join("")}</div></div>
+    <div class="grp"><h4>배경 조합 <span class="opt">기본 배경 + 보조 배경</span></h4><div class="colors">
+      ${bgPresets.map(([a, b]) => `<button class="bgp" data-bg="${a},${b}" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)" title="${a} / ${b}"></button>`).join("")}</div>
+      <p class="help">어두운 배경을 고르면 글자색도 함께 밝게 바뀌어요.</p></div>
+    <div class="grp"><h4>모든 색상 직접 고르기 ${Object.keys(P.palette).length ? `<button class="reset" id="palReset">전체 초기화</button>` : ""}</h4>
+      <div class="pal">${palette}</div></div>
+    <div class="grp"><h4>폰트 조합 <span class="opt">${D.FONT_PAIRS.length}종</span></h4><div class="cards">${fonts}</div></div>
+    <div class="grp"><h4>폰트 직접 고르기 <span class="opt">총 ${D.FONTS.length}종</span></h4>
+      <div class="fld"><label>제목 폰트</label><select class="inp" data-fnt="head">${fontOptions("head", P.fonts.head)}</select></div>
+      <div class="fld"><label>본문 폰트</label><select class="inp" data-fnt="body">${fontOptions("body", P.fonts.body)}</select></div>
+      <div class="fld"><label>영문 라벨 폰트</label><select class="inp" data-fnt="en">${fontOptions("en", P.fonts.en)}</select></div>
+      <p class="help">모든 폰트는 상업적 이용이 가능한 무료 폰트(SIL OFL)로 프로그램에 내장되어 있어요. 본문은 가독성을 위해 고딕 계열을 권장해요.</p></div>
     <div class="grp"><h4>글자 크기 (가독성)</h4>
       <div class="seg">${D.READABILITY.map(r => `<button data-scale="${r.scale}" class="${Math.abs((P.scale || 1) - r.scale) < .01 ? "on" : ""}">${r.name}</button>`).join("")}</div>
       <p class="help">스마트스토어 모바일에서는 상세페이지가 약 45% 크기로 보여요. 본문이 작아 보이지 않도록 <b>'크게'</b> 이상을 권장해요.</p></div>`;
-  $$("[data-theme]").forEach(b => b.onclick = () => { P.theme = b.dataset.theme; P.accent = ""; renderDesign(); touch(); });
-  $$("[data-font]").forEach(b => b.onclick = () => { P.fontPair = b.dataset.font; renderDesign(); touch(); });
-  $$("[data-color]").forEach(b => b.onclick = () => { P.accent = b.dataset.color; renderDesign(); touch(); });
-  $("#accent").oninput = e => { P.accent = e.target.value; touch(); };
-  $("#accent").onchange = () => renderDesign();
-  const rs = $("#accReset"); if (rs) rs.onclick = () => { P.accent = ""; renderDesign(); touch(); };
-  $$("[data-scale]").forEach(b => b.onclick = () => { P.scale = +b.dataset.scale; renderDesign(); touch(); });
+  const keepScroll = fn => () => { const y = $("#leftBody").scrollTop; fn(); renderDesign(); $("#leftBody").scrollTop = y; touch(); };
+  $$("[data-theme]").forEach(b => b.onclick = keepScroll(() => { P.theme = b.dataset.theme; P.palette = {}; }));
+  $$("[data-font]").forEach(b => b.onclick = keepScroll(() => { P.fontPair = b.dataset.font; P.fonts = {}; }));
+  $$("[data-color]").forEach(b => b.onclick = keepScroll(() => { P.palette.accent = b.dataset.color; }));
+  $$("[data-bg]").forEach(b => b.onclick = keepScroll(() => {
+    const [bg, paper] = b.dataset.bg.split(",");
+    Object.assign(P.palette, { bg, paper, cream: mix(paper, isDark(bg) ? "#ffffff" : "#000000", .05) });
+    if (isDark(bg)) Object.assign(P.palette, { ink: "#f4f1ec", sub: "#c9c3ba", mute: "#8f8980", line: mix(bg, "#ffffff", .16), dark: mix(bg, "#000000", .35) });
+    else ["ink", "sub", "mute", "line", "dark"].forEach(k => delete P.palette[k]);
+  }));
+  $$("[data-pal]").forEach(inp => {
+    inp.oninput = () => { P.palette[inp.dataset.pal] = inp.value; inp.parentNode.querySelector("em").textContent = inp.value; touch(); };
+    inp.onchange = keepScroll(() => {});
+  });
+  $$("[data-palreset]").forEach(b => b.onclick = e => { e.preventDefault(); keepScroll(() => delete P.palette[b.dataset.palreset])(); });
+  const pr = $("#palReset"); if (pr) pr.onclick = keepScroll(() => { P.palette = {}; });
+  $$("[data-fnt]").forEach(s => s.onchange = keepScroll(() => { if (s.value) P.fonts[s.dataset.fnt] = s.value; else delete P.fonts[s.dataset.fnt]; }));
+  $$("[data-scale]").forEach(b => b.onclick = keepScroll(() => { P.scale = +b.dataset.scale; }));
 }
+const hex2rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+const isDark = x => { const [r, g, b] = hex2rgb(x); return (r * 299 + g * 587 + b * 114) / 1000 < 110; };
+const mix = (a, b, t) => "#" + hex2rgb(a).map((v, i) => Math.round(v + (hex2rgb(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
 
 function renderLeft() {
   $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ({ product: renderProduct, photos: renderPhotos, design: renderDesign })[tab]();
+  ({ product: renderProduct, photos: renderPhotos, design: renderDesign, templates: renderTemplates })[tab]();
   $("#leftBody").scrollTop = 0;
 }
 $$("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; renderLeft(); });
+
+/* ───────── 왼쪽: 템플릿 ───────── */
+const cloneSecs = secs => secs.map(s => ({ id: D.uid(), type: s.type, enabled: s.enabled !== false, data: JSON.parse(JSON.stringify(s.data || {})) }));
+function tplCard(t) {
+  const th = D.resolveTheme({ theme: t.theme, palette: t.palette });
+  const fp = D.resolvePair({ fontPair: t.fontPair, fonts: t.fonts });
+  const slots = new Set(); t.sections.forEach(s => { const d = s.data || {}; [d.image, ...(d.images || []), ...(Array.isArray(d.items) ? d.items.map(i => i && i.image) : [])].forEach(v => Number.isInteger(v) && slots.add(v)); });
+  return `<div class="tpl" data-tid="${h(t.id)}">
+    <div class="tpv" style="background:${th.bg}">
+      <div class="tpa" style="background:${th.dark};color:${th.onDark}"><span style="font-family:'${fp.en}';color:${th.accent}">PREMIUM</span><b style="font-family:'${fp.head}';font-weight:${fp.headWeight}">가치를 담다</b></div>
+      <div class="tpb" style="background:${th.paper}"><i style="background:${th.ink}"></i><i style="background:${th.accent};width:30%"></i><i style="background:${th.mute};width:60%"></i></div>
+    </div>
+    <div class="tpi"><b>${h(t.name)}</b><small>${h(t.desc || "")}</small>
+      <small class="meta">섹션 ${t.sections.length}개 · 사진 ${slots.size}장 권장 · ${h(fp.name)}</small>
+      <div class="tpo"><button class="btn hi" data-tapply="${h(t.id)}">적용</button>
+      ${t.builtin ? "" : `<button class="btn" data-texp="${h(t.id)}">파일로 저장</button><button class="btn" data-tdel="${h(t.id)}">삭제</button>`}</div></div></div>`;
+}
+let userTpls = [];
+async function renderTemplates() {
+  userTpls = await S.listTemplates();
+  $("#leftBody").innerHTML = `
+    <button class="refbtn" id="btnRef"><i class="ic-spark"></i><span><b>레퍼런스로 템플릿 만들기</b><small>잘 만든 상세페이지 캡처나 주소를 넣으면 구성·색감·분위기를 분석해 새 템플릿을 만들어요</small></span></button>
+    <div class="row2"><button class="btn" id="btnSaveTpl">현재 디자인 저장</button><button class="btn" id="btnImpTpl">템플릿 불러오기</button></div>
+    <div class="grp"><h4>기본 템플릿 <span class="opt">${D.PRESETS.length}종</span></h4>${D.PRESETS.map(tplCard).join("")}</div>
+    <div class="grp"><h4>내 템플릿 <span class="opt">${userTpls.length}개</span></h4>${userTpls.length ? userTpls.map(tplCard).join("") : `<p class="help">저장하거나 레퍼런스로 만든 템플릿이 여기에 모여요. '.dptemplate' 파일로 내보내 다른 PC에서 불러올 수도 있어요.</p>`}</div>`;
+  const find = id => D.PRESETS.find(t => t.id === id) || userTpls.find(t => t.id === id);
+  $$("[data-tapply]").forEach(b => b.onclick = () => applyTemplate(find(b.dataset.tapply)));
+  $$("[data-texp]").forEach(b => b.onclick = async () => { const f = await S.exportTemplate(find(b.dataset.texp)); if (f) toast("템플릿 파일을 저장했어요"); });
+  $$("[data-tdel]").forEach(b => b.onclick = async () => { if (confirm("이 템플릿을 삭제할까요?")) { await S.deleteTemplate(b.dataset.tdel); renderTemplates(); } });
+  $("#btnRef").onclick = openReference;
+  $("#btnSaveTpl").onclick = saveAsTemplate;
+  $("#btnImpTpl").onclick = async () => { const n = await S.importTemplates(); if (n) { toast(`템플릿 ${n}개를 불러왔어요`); renderTemplates(); } };
+}
+function applyTemplate(t) {
+  if (!t) return;
+  if (edited && !confirm(`'${t.name}' 템플릿을 적용할까요?\n지금 섹션 구성과 문구가 템플릿으로 바뀝니다. (상품 정보와 사진은 그대로예요)`)) return;
+  Object.assign(P, { theme: t.theme, palette: { ...(t.palette || {}) }, fontPair: t.fontPair, fonts: { ...(t.fonts || {}) }, scale: t.scale || P.scale, accent: "" });
+  P.sections = cloneSecs(t.sections);
+  sel = null; edited = false; headSig = "";
+  renderRight(); renderPreview(); S.autosave({ project: P, path: filePath });
+  toast(`'${t.name}' 적용 완료 — 사진을 넣고 'AI로 상세페이지 만들기'를 누르면 문구가 상품에 맞게 바뀌어요`);
+}
+function saveAsTemplate() {
+  const box = modal(`<h3>템플릿으로 저장</h3><p class="lead">지금의 섹션 구성 · 문구 · 색상 · 폰트를 템플릿으로 저장해요. 사진은 저장되지 않고 '사진 자리'만 남아요.</p>
+    <div class="fld"><label>템플릿 이름</label><input class="inp" id="tName" value="${h((P.product.name || "나의") + " 템플릿")}"></div>
+    <div class="fld"><label>설명</label><input class="inp" id="tDesc" placeholder="예) 블랙 & 골드 프리미엄 · 웨딩 액자용"></div>
+    <div class="mfoot"><button class="btn" id="tCancel">취소</button><button class="btn hi" id="tOk">저장</button></div>`);
+  $("#tCancel").onclick = closeModal;
+  $("#tOk").onclick = async () => {
+    await S.saveTemplate({ name: $("#tName").value.trim() || "내 템플릿", desc: $("#tDesc").value.trim(), category: P.category, theme: P.theme, palette: P.palette || {}, fontPair: P.fontPair, fonts: P.fonts || {}, scale: P.scale,
+      sections: P.sections.map(s => ({ type: s.type, enabled: s.enabled, data: s.data })) });
+    closeModal(); toast("템플릿을 저장했어요"); tab = "templates"; renderLeft();
+  };
+  setTimeout(() => $("#tName").select(), 30);
+}
+
+/* 레퍼런스 → 템플릿 */
+function openReference() {
+  let files = [];
+  const box = modal(`<h3>레퍼런스로 템플릿 만들기</h3>
+    <p class="lead">참고할 상세페이지의 <b>구성 흐름 · 레이아웃 · 색감 · 글꼴 분위기</b>를 분석해 새 템플릿을 만들어요.
+    원본의 사진 · 문장 · 로고는 가져오지 않고 새 견본 문구로 채우기 때문에 판매용 템플릿으로 써도 안전해요.</p>
+    <div class="fld"><label>① 상세페이지 캡처 이미지 <small>긴 세로 캡처 그대로 넣어도 돼요</small></label>
+      <div class="drop" id="refDrop"><b>캡처 이미지를 끌어다 놓거나 클릭</b><span>여러 장이면 위에서부터 순서대로 넣어 주세요</span></div><div id="refList" class="help"></div></div>
+    <div class="fld"><label>② 또는 상세페이지 주소</label><input class="inp" id="refUrl" placeholder="https://..."><p class="help">로그인·보안 확인이 필요한 쇼핑몰은 주소로 열리지 않을 수 있어요. 그럴 땐 캡처를 넣어 주세요.</p></div>
+    <div class="tip">분석에는 Anthropic API 키가 필요하고, 이미지 장수에 따라 1~3분 정도 걸려요.</div>
+    <div class="mfoot"><button class="btn" id="rCancel">취소</button><button class="btn hi" id="rGo">분석 시작</button></div>`);
+  const show = () => $("#refList").textContent = files.length ? `${files.length}장: ${files.map(f => f.split(/[\\/]/).pop()).join(", ")}` : "";
+  const add = ps => { files.push(...ps.filter(p => /\.(jpe?g|png|webp)$/i.test(p) && !files.includes(p))); show(); };
+  $("#refDrop").onclick = async () => add(await S.pickImages());
+  $("#refDrop").addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); add([...e.dataTransfer.files].map(f => S.pathForFile(f))); }, true);
+  $("#rCancel").onclick = closeModal;
+  $("#rGo").onclick = async () => {
+    const url = $("#refUrl").value.trim();
+    if (!files.length && !url) return toast("캡처 이미지나 주소를 넣어 주세요", true);
+    const st = await S.getSettings();
+    if (!st.hasKey) return openSettings("레퍼런스 분석에는 Anthropic API 키가 필요해요.");
+    closeModal();
+    busy(true, "레퍼런스를 분석하고 있어요");
+    const off = S.onAiProgress(m => { clearInterval(busy.t); $("#busyMsg").textContent = m; });
+    try {
+      const cat = D.findCat(P.category);
+      const types = Object.fromEntries(Object.entries(D.SECTION_TYPES).map(([k, v]) => [k, `${v.name} (${v.desc})`]));
+      const r = await S.analyzeReference({ files: url ? null : files, url: url || null, category: cat, product: P.product.name ? P.product : null, types, fonts: D.FONT_PAIRS.map(f => ({ id: f.id, name: f.name, desc: f.desc })) });
+      const tpl = templateFromAnalysis(r, cat);
+      const saved = await S.saveTemplate(tpl);
+      busy(false);
+      const b = modal(`<h3>새 템플릿 '${h(saved.name)}'</h3><p class="lead">${h(saved.desc || "")}</p>
+        <div class="tip" style="white-space:pre-line">${h(r.analysis || "")}</div>
+        <p class="help">섹션 ${saved.sections.length}개로 구성했어요. '내 템플릿'에 저장되었어요.</p>
+        <div class="mfoot"><button class="btn" id="aLater">나중에</button><button class="btn hi" id="aApply">바로 적용</button></div>`);
+      $("#aLater").onclick = () => { closeModal(); tab = "templates"; renderLeft(); };
+      $("#aApply").onclick = () => { closeModal(); edited = false; applyTemplate(saved); tab = "templates"; renderLeft(); };
+    } catch (e) {
+      const m = cleanErr(e); busy(false);
+      if (m === "NO_KEY") openSettings("API 키를 먼저 입력해 주세요."); else toast(m, true);
+    } finally { off(); busy(false); }
+  };
+}
+const VARIANT_KEY = { hero: ["layout", ["cover", "stack"]], feature: ["layout", ["wide", "inset"]], split: ["side", ["left", "right"]], chapter: ["tone", ["dark", "paper", "light"]], fullimage: ["height", ["tall", "wide"]] };
+function templateFromAnalysis(r, cat) {
+  const count = {};
+  const sections = (r.sections || []).filter(g => D.SECTION_TYPES[g.type]).map(g => {
+    const n = count[g.type] = (count[g.type] ?? -1) + 1;
+    const base = D.defaultData(g.type, P.product.name ? P.product : {}, cat, n);
+    const fix = v => (Number.isInteger(v) && v >= 0) ? v : -1;
+    const data = D.fromGeneric(g.type, { ...g, photo: fix(g.photo), photos: (g.photos || []).filter(v => v >= 0) }, base);
+    if (g.photo === -1 && "image" in data && g.type !== "hero") data.image = null;
+    const vk = VARIANT_KEY[g.type]; if (vk && vk[1].includes(g.variant)) data[vk[0]] = g.variant;
+    if (g.type === "chapter" && !data.no) data.no = String(n + 1).padStart(2, "0");
+    return { type: g.type, enabled: true, data };
+  });
+  const palette = {};
+  for (const [k, v] of Object.entries(r.palette || {})) if (/^#[0-9a-f]{6}$/i.test(v)) palette[k] = v.toLowerCase();
+  return { name: r.name || "레퍼런스 템플릿", desc: r.desc || "", analysis: r.analysis || "", category: P.category, theme: "minimal", palette, fontPair: r.fontPair || "modern", fonts: {}, scale: 1.1, sections };
+}
 
 /* ───────── 오른쪽: 섹션 목록 ───────── */
 function secTitle(s) {
@@ -392,11 +541,11 @@ $("#btnAI").onclick = async () => {
   if (!st.hasKey) return openSettings("AI 문구 생성에는 Anthropic API 키가 필요해요. 키를 입력하면 바로 시작할 수 있어요.");
   if (edited && !confirm("AI가 모든 섹션 문구를 새로 작성합니다.\n직접 고친 문구는 바뀌어요. 계속할까요?")) return;
   const cat = D.findCat(P.category);
-  const order = P.sections.filter(s => s.enabled).map(s => D.SECTION_TYPES[s.type].name);
+  const active = P.sections.filter(s => s.enabled);
   busy(true);
   try {
-    const { result } = await S.generate({ project: P, category: cat, sectionNames: order });
-    applyAI(result);
+    const r = await S.generate({ project: P, category: cat, sections: active.map(s => ({ type: s.type, name: D.SECTION_TYPES[s.type].name })) });
+    applyAI(active, r.sections);
     toast("상세페이지 문구를 완성했어요. 섹션을 눌러 자유롭게 다듬어 보세요");
   } catch (e) {
     const m = cleanErr(e);
@@ -404,40 +553,19 @@ $("#btnAI").onclick = async () => {
     else toast(m, true);
   } finally { busy(false); }
 };
-function applyAI(r) {
+const EMPTY_OFF = new Set(["options", "compare", "keyfacts", "package"]);
+function applyAI(active, results) {
   const n = P.images.length;
-  const ok = v => (Number.isInteger(v) && v >= 0 && v < n) ? v : null;
-  const ph = r.photos || {};
-  const join = a => (Array.isArray(a) ? a : []).join("\n");
-  let fk = 0;
-  for (const s of P.sections) {
-    const d = s.data;
-    switch (s.type) {
-      case "hero": Object.assign(d, r.hero); if (n) d.image = ok(ph.hero) ?? 0; break;
-      case "intro": Object.assign(d, r.intro); if (n) d.image = ok(ph.intro) ?? d.image; break;
-      case "points": Object.assign(d, { label: r.points.label, title: r.points.title, items: r.points.items }); break;
-      case "feature": {
-        const f = (r.features || [])[fk];
-        if (f) Object.assign(d, { label: f.label, title: f.title, body: f.body, bullets: join(f.bullets) });
-        if (n) d.image = ok((ph.features || [])[fk]) ?? d.image;
-        fk++; break;
-      }
-      case "gallery": Object.assign(d, { label: r.gallery.label, title: r.gallery.title }); { const g = (ph.gallery || []).map(ok).filter(v => v != null); if (g.length) d.images = g; } break;
-      case "options": Object.assign(d, { label: r.options.label, title: r.options.title, body: r.options.body });
-        if (r.options.items.length) d.items = r.options.items.map((it, k) => ({ ...it, image: (d.items[k] || {}).image ?? null }));
-        else if (!D.lines(P.product.options).length) s.enabled = false;
-        break;
-      case "spec": Object.assign(d, { label: r.spec.label, title: r.spec.title }); if (r.spec.rows.length) d.rows = r.spec.rows; break;
-      case "compare": Object.assign(d, { label: r.compare.label, title: r.compare.title, colA: r.compare.colA, colB: r.compare.colB });
-        if (r.compare.rows.length) d.rows = r.compare.rows; else s.enabled = false; break;
-      case "steps": Object.assign(d, r.steps); break;
-      case "faq": Object.assign(d, r.faq); break;
-      case "outro": Object.assign(d, r.outro); if (n) d.image = ok(ph.outro) ?? d.image; break;
-      case "notice": d.title = r.notice.title; if (r.notice.items.length) d.items = join(r.notice.items); break;
-    }
-    // 잘못된 사진 번호 정리
-    if ("image" in d && d.image != null && d.image >= n) d.image = null;
-  }
+  active.forEach((s, i) => {
+    const g = results[i]; if (!g) return;
+    const fixP = v => (Number.isInteger(v) && v >= 0 && v < n) ? v : -1;
+    g.photo = fixP(g.photo); g.photos = (g.photos || []).map(fixP).filter(v => v >= 0);
+    const hadImg = "image" in s.data;
+    s.data = D.fromGeneric(s.type, g, s.data);
+    if (hadImg && s.data.image != null && s.data.image >= n) s.data.image = null;
+    const list = s.data.items ?? s.data.rows;
+    if (EMPTY_OFF.has(s.type) && Array.isArray(list) && !list.length) s.enabled = false;
+  });
   edited = false;
   renderRight(); renderPreview(); S.autosave({ project: P, path: filePath });
 }
@@ -509,8 +637,9 @@ async function openExport() {
     $("#exState").innerHTML = `<div class="prog"><i id="exBar"></i></div><p class="help" id="exMsg">준비 중…</p>`;
     const off = S.onExportProgress(({ p, msg }) => { $("#exBar").style.width = Math.round(p * 100) + "%"; $("#exMsg").textContent = msg; });
     try {
-      const r = await S.exportImages({ html: pageHtml(false), name: P.product.name || "상세페이지", scale });
-      $("#exState").innerHTML = `<p class="help ok" style="margin-top:14px;font-size:13px">✓ ${r.count}개 섹션 + 전체 이미지 1장을 저장했어요.</p>`;
+      const r = await S.exportImages({ html: pageHtml(false), name: P.product.name || "상세페이지", scale, text: D.manuscript(P) });
+      $("#exState").innerHTML = `<p class="help ok" style="margin-top:14px;font-size:13px;line-height:1.7">✓ ${r.count}개 섹션 이미지 + 전체 이미지 ${r.fulls.length}장 + 텍스트 원고를 저장했어요.<br>
+        <span style="color:var(--sub)">전체 길이 ${r.height.toLocaleString()}px (${scale === 2 ? "고화질 " + r.heightScaled.toLocaleString() + "px" : "860px 기준"})</span></p>`;
       $("#exGo").textContent = "폴더 열기"; $("#exGo").disabled = false;
       $("#exGo").onclick = () => { S.openPath(r.dir); closeModal(); };
     } catch (e) {

@@ -148,15 +148,72 @@ ipcMain.handle("ai:generate", async (_e, args) => {
   return generateCopy({ apiKey, effort: readSettings().effort, ...args });
 });
 
-/* ───── 이미지 내보내기 ───── */
-ipcMain.handle("export:run", async (_e, { html, name, scale, quality }) => {
+/* ───── 레퍼런스 → 템플릿 ───── */
+ipcMain.handle("ai:reference", async (_e, { files, url, category, product, types, fonts }) => {
+  const apiKey = getApiKey();
+  if (!apiKey) throw new Error("NO_KEY");
+  const ref = require("./src/reference");
+  const say = msg => win && win.webContents.send("ai:progress", msg);
+  const tiles = url ? await ref.tilesFromUrl(url, say) : ref.tilesFromFiles(files || []);
+  if (!tiles.length) throw new Error("분석할 이미지가 없습니다.");
+  say(`AI가 레퍼런스 ${tiles.length}장을 분석하는 중…`);
+  const { analyzeReference } = require("./src/ai");
+  return analyzeReference({ apiKey, effort: readSettings().effort, tiles, category, product, types, fonts });
+});
+
+/* ───── 템플릿 저장소 ───── */
+const tplDir = () => path.join(userDir(), "templates");
+const TPL_EXT = "dptemplate";
+ipcMain.handle("tpl:list", () => {
+  fs.mkdirSync(tplDir(), { recursive: true });
+  return fs.readdirSync(tplDir()).filter(f => f.endsWith("." + TPL_EXT)).map(f => {
+    try { return { ...JSON.parse(fs.readFileSync(path.join(tplDir(), f), "utf8")), file: f }; } catch { return null; }
+  }).filter(Boolean).sort((a, b) => (b.created || 0) - (a.created || 0));
+});
+ipcMain.handle("tpl:save", (_e, tpl) => {
+  fs.mkdirSync(tplDir(), { recursive: true });
+  const id = tpl.id || ("t" + Date.now().toString(36));
+  const data = { ...tpl, id, kind: "dptemplate", version: 1, builtin: false, created: tpl.created || Date.now() };
+  delete data.file;
+  fs.writeFileSync(path.join(tplDir(), `${id}.${TPL_EXT}`), JSON.stringify(data, null, 2), "utf8");
+  return data;
+});
+ipcMain.handle("tpl:delete", (_e, id) => { const f = path.join(tplDir(), `${path.basename(id)}.${TPL_EXT}`); if (fs.existsSync(f)) fs.unlinkSync(f); return true; });
+ipcMain.handle("tpl:import", async () => {
+  const r = await dialog.showOpenDialog(win, { title: "템플릿 불러오기", properties: ["openFile", "multiSelections"], filters: [{ name: "상세페이지 템플릿", extensions: [TPL_EXT] }] });
+  if (r.canceled) return 0;
+  fs.mkdirSync(tplDir(), { recursive: true });
+  let n = 0;
+  for (const f of r.filePaths) {
+    try {
+      const t = JSON.parse(fs.readFileSync(f, "utf8"));
+      if (t.kind !== "dptemplate" || !Array.isArray(t.sections)) continue;
+      const id = "t" + Date.now().toString(36) + n;
+      fs.writeFileSync(path.join(tplDir(), `${id}.${TPL_EXT}`), JSON.stringify({ ...t, id, builtin: false, created: Date.now() }, null, 2));
+      n++;
+    } catch {}
+  }
+  return n;
+});
+ipcMain.handle("tpl:export", async (_e, tpl) => {
+  const r = await dialog.showSaveDialog(win, { title: "템플릿 파일로 저장", defaultPath: path.join(app.getPath("documents"), `${safe(tpl.name || "템플릿")}.${TPL_EXT}`), filters: [{ name: "상세페이지 템플릿", extensions: [TPL_EXT] }] });
+  if (r.canceled) return null;
+  const data = { ...tpl, builtin: false }; delete data.file;
+  fs.writeFileSync(r.filePath, JSON.stringify(data, null, 2), "utf8");
+  return r.filePath;
+});
+
+/* ───── 이미지 내보내기 (판매용 세트: 섹션 JPG + 전체 + 텍스트 원고) ───── */
+ipcMain.handle("export:run", async (_e, { html, name, scale, quality, text }) => {
   const s = readSettings();
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "_");
   const outDir = path.join(s.outDir || defaultOutDir(), `${safe(name || "상세페이지")}_${stamp}`);
-  return exportPage({
+  const r = await exportPage({
     html, outDir, scale: scale || 2, quality: quality || 92, tmpDir: path.join(userDir(), "tmp"),
     onProgress: (p, msg) => win && win.webContents.send("export:progress", { p, msg }),
   });
+  if (text) fs.writeFileSync(path.join(outDir, "텍스트_원고.txt"), "﻿" + text.replace(/\n/g, "\r\n"), "utf8");
+  return r;
 });
 
 ipcMain.handle("shell:openPath", (_e, p) => shell.openPath(p));

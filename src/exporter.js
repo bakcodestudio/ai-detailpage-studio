@@ -64,18 +64,29 @@ async function exportPage({ html, outDir, scale = 2, quality = 92, tmpDir, onPro
     await setScale(1);
     const parts = [];
     for (const s of sections) { parts.push(await shoot(s, 1, 90)); onProgress(++step / total, "전체 이미지 준비"); }
-    const fullB64 = await win.webContents.executeJavaScript(`(async()=>{
-      const parts=${JSON.stringify(parts)};
-      const imgs=await Promise.all(parts.map(b=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src='data:image/jpeg;base64,'+b})));
-      const h=imgs.reduce((a,i)=>a+i.naturalHeight,0);
-      const c=document.createElement('canvas');c.width=${W};c.height=h;
-      const g=c.getContext('2d');let y=0;for(const i of imgs){g.drawImage(i,0,y);y+=i.naturalHeight}
-      return c.toDataURL('image/jpeg',0.9).split(',')[1];
-    })()`);
-    const full = path.join(outDir, "00_전체_상세페이지.jpg");
-    fs.writeFileSync(full, Buffer.from(fullB64, "base64"));
+    // 캔버스 한계(약 32,000px)를 넘으면 섹션 경계에서 나눠 여러 장으로
+    const groups = [[]]; let acc = 0;
+    sections.forEach((s, i) => {
+      if (acc + s.height > 30000 && groups[groups.length - 1].length) { groups.push([]); acc = 0; }
+      groups[groups.length - 1].push(parts[i]); acc += s.height;
+    });
+    const fulls = [];
+    for (let k = 0; k < groups.length; k++) {
+      const fullB64 = await win.webContents.executeJavaScript(`(async()=>{
+        const parts=${JSON.stringify(groups[k])};
+        const imgs=await Promise.all(parts.map(b=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src='data:image/jpeg;base64,'+b})));
+        const h=imgs.reduce((a,i)=>a+i.naturalHeight,0);
+        const c=document.createElement('canvas');c.width=${W};c.height=h;
+        const g=c.getContext('2d');let y=0;for(const i of imgs){g.drawImage(i,0,y);y+=i.naturalHeight}
+        return c.toDataURL('image/jpeg',0.9).split(',')[1];
+      })()`);
+      const f = path.join(outDir, groups.length > 1 ? `00_전체_상세페이지_${k + 1}.jpg` : "00_전체_상세페이지.jpg");
+      fs.writeFileSync(f, Buffer.from(fullB64, "base64"));
+      fulls.push(f);
+    }
     onProgress(1, "완료");
-    return { dir: outDir, full, files, count: sections.length };
+    const totalH = sections.reduce((a, s) => a + s.height, 0);
+    return { dir: outDir, full: fulls[0], fulls, files, count: sections.length, height: totalH, heightScaled: totalH * scale };
   } finally {
     try { dbg.detach(); } catch {}
     win.destroy();
