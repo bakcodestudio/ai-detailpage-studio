@@ -1,0 +1,67 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' file: data: blob:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file: data:; script-src 'self'; frame-src 'self' file: about: data:">
+<title>AI 상세페이지 스튜디오</title>
+<link rel="stylesheet" href="../assets/fonts/pretendard/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="app.css">
+<script src="../engine/themes.js"></script>
+<script src="../engine/fonts.js"></script>
+<script src="../engine/categories.js"></script>
+<script src="../engine/templates.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo"></span><b>AI 상세페이지</b><span class="studio">STUDIO</span></div>
+  <input id="projName" class="projname" placeholder="새 상세페이지" spellcheck="false">
+  <div class="topmid">
+    <div class="zoom">
+      <button data-zoom="-" title="축소">−</button><span id="zoomVal">100%</span><button data-zoom="+" title="확대">+</button><button data-zoom="fit" class="fit">맞춤</button>
+    </div>
+  </div>
+  <div class="topact">
+    <button class="ghost" id="btnNew" title="새로 만들기">새로 만들기</button>
+    <button class="ghost" id="btnOpen" title="열기 (Ctrl+O)">열기</button>
+    <button class="ghost" id="btnSave" title="저장 (Ctrl+S)">저장</button>
+    <button class="primary" id="btnExport" title="이미지 내보내기 (Ctrl+E)"><i class="ic-dl"></i>이미지 내보내기</button>
+    <button class="icon" id="btnSettings" title="설정"><i class="ic-gear"></i><span class="dot" id="updDot" hidden></span></button>
+  </div>
+</header>
+<div id="updBar" class="updbar" hidden></div>
+
+<main class="layout">
+  <aside class="left">
+    <nav class="tabs" id="tabs">
+      <button data-tab="product" class="on">상품 정보</button>
+      <button data-tab="photos">사진 <em id="photoCount">0</em></button>
+      <button data-tab="design">디자인</button>
+    </nav>
+    <div class="scroll" id="leftBody"></div>
+    <div class="leftfoot">
+      <button class="ai" id="btnAI"><i class="ic-spark"></i>AI로 상세페이지 만들기</button>
+      <button class="link" id="btnTemplate">AI 없이 기본 문구로 채우기</button>
+    </div>
+  </aside>
+
+  <section class="center" id="center">
+    <div class="stage" id="stage">
+      <div class="frameWrap" id="frameWrap"><iframe id="preview" title="미리보기"></iframe></div>
+    </div>
+    <div class="hint" id="previewHint">미리보기에서 섹션을 클릭하면 오른쪽에서 바로 편집할 수 있어요</div>
+  </section>
+
+  <aside class="right">
+    <div class="rhead"><b>섹션 구성</b><div class="addwrap"><button class="mini" id="btnAddSec">+ 섹션 추가</button><div class="menu" id="addMenu" hidden></div></div></div>
+    <ol class="seclist" id="secList"></ol>
+    <div class="editor scroll" id="editor"></div>
+  </aside>
+</main>
+
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div class="busy" id="busy" hidden><div class="bbox"><div class="orb"></div><b id="busyTitle">AI가 상세페이지를 만들고 있어요</b><p id="busyMsg">상품 정보를 읽는 중…</p><div class="bar"><i id="busyBar"></i></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
